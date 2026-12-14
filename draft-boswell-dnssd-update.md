@@ -9,19 +9,19 @@ number:
 date:
 consensus: true
 v: 3
-area: AREA
-workgroup: WG Working Group
+area: "Internet"
+workgroup: "Extensions for Scalable DNS Service Discovery"
 keyword:
  - next generation
  - unicorn
  - AI-native
 venue:
-  group: WG
-  type: Working Group
-  mail: WG@example.com
-  arch: https://example.com/WG
-  github: USER/REPO
-  latest: https://example.com/LATEST
+  group: "Extensions for Scalable DNS Service Discovery"
+  type: "Working Group"
+  mail: "dnssd@ietf.org"
+  arch: "https://mailarchive.ietf.org/arch/browse/dnssd/"
+  github: "eboswell/dnssd-update"
+  latest: "https://eboswell.github.io/dnssd-update/draft-boswell-dnssd-update.html"
 
 author:
  -
