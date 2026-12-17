@@ -1,0 +1,28 @@
++--------+                                        +---------+
+| DNS-SD |                                        |malicious|
+| client |                                        |  AS112  |
++---+----+                                        +----+----+
+    |                                                  |     
+    +-PTR-lb._dns-sd._udp.0.0.168.192.in-addr.arpa?--->|     
+    |                                                  |     
+    |<--lb._dns-sd._udp.0.0.168.192.in-addr.arpa-PTR---+     
+    |          bad-service.example                     |     
+    |                                                  |     
+    +-PTR-_ipp._tcp.bad-service.example?-------------->|     
+    |                                                  |     
+    |<--_ipp._tcp.bad-service.example-PTR------------- |     
+    |    bad-printer.bad-service.example               |     
+    |                                                  |     
+    +---SRV-bad-printer.bad-service.example?---------->|     
+    |                                                  |     
+    |<---bad-printer.bad-service.example-SRV-----------+     
+    |    priority=0 weight=0 port=631 host=bad.example |     
+    |                                                  |     
+    +---TXT-bad-printer.bad-service.example?---------->|     
+    |                                                  |     
+    |<---bad-printer.bad-service.example-TXT-----------+     
+    |    paper=A4                                      |     
+    |                                                  |     
+    +----A-bad.example?------------------------------->|     
+    |                                                  |     
+    |<----bad.example-A-203.0.113.22 ------------------+     

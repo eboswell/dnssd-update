@@ -1,0 +1,28 @@
++--------+                                           +-------+
+| DNS-SD |                                           | local |
+| client |                                           |  DNS  |
++---+----+                                           +----+--+
+    |                                                     |   
+    +-PTR-lb._dns-sd._udp.0.0.168.192.in-addr.arpa?------>|   
+    |                                                     |   
+    |<--lb._dns-sd._udp.0.0.168.192.in-addr.arpa PTR------+   
+    |           local-service.example                     |   
+    |                                                     |   
+    +- ----PTR-_ipp._tcp.local-service.example?---------->|   
+    |                                                     |   
+    |<------_ipp._tcp.local-service.example-PTR---------- |   
+    |        printer1.local-service.example               |   
+    |                                                     |   
+    +-------SRV-printer1.local-service.example?---------->|   
+    |                                                     |   
+    |<-printer1.local-service.example SRV-----------------|   
+    |  priority=0 weight=0 port=631 host=inkjet.example   |   
+    |                                                     |   
+    +------TXT-printer1.local-service.example?----------->|   
+    |                                                     |   
+    |<-----printer1.local-service.example TXT-------------+   
+    |                  paper=A4                           |   
+    |                                                     |   
+    +--------------A-inkjet.example?--------------------->|   
+    |                                                     |   
+    |<------inkjket.example A 192.168.0.22----------------+   
