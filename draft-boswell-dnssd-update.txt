@@ -1,0 +1,389 @@
+
+
+
+
+Extensions for Scalable DNS Service Discovery                 E. Boswell
+Internet-Draft                                     University of Glasgow
+Intended status: Informational                          17 December 2026
+Expires: 20 June 2027
+
+
+            Update to RFC 6763 (DNS-Based Service Discovery)
+                   draft-boswell-dnssd-update-latest
+
+Abstract
+
+   DNS-Based Service Discovery (DNS-SD) allows for automatic discovery
+   of services on the local network, using unicast DNS or multicast DNS
+   (mDNS).  The current DNS-SD process, specified in [RFC6763], is
+   vulnerable to service discovery hijacking by a malicious AS112
+   operator [RFC7534].  We present the problem and propose modifications
+   that remove the risk.
+
+About This Document
+
+   This note is to be removed before publishing as an RFC.
+
+   The latest revision of this draft can be found at
+   https://eboswell.github.io/dnssd-update/draft-boswell-dnssd-
+   update.html.  Status information for this document may be found at
+   https://datatracker.ietf.org/doc/draft-boswell-dnssd-update/.
+
+   Discussion of this document takes place on the Extensions for
+   Scalable DNS Service Discovery Working Group mailing list
+   (mailto:dnssd@ietf.org), which is archived at
+   https://mailarchive.ietf.org/arch/browse/dnssd/.  Subscribe at
+   https://www.ietf.org/mailman/listinfo/dnssd/.
+
+   Source for this draft and an issue tracker can be found at
+   https://github.com/eboswell/dnssd-update.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 20 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction
+     1.1.  Domain Enumeration (Discovery of Browsing and Registration
+           Domains)
+     1.2.  Service Instance Enumeration (Browsing)
+     1.3.  Service Instance Resolution
+     1.4.  Accessing the service
+   2.  Problem: Risk of Hijacking by AS112 Operator
+   3.  Solutions
+     3.1.  Option 1: New Router Advertisment Option
+     3.2.  Option 2: Removing the reverse mapping default domain
+   4.  Conventions and Definitions
+   5.  Security Considerations
+   6.  IANA Considerations
+   7.  References
+     7.1.  Normative References
+     7.2.  Informative References
+   Acknowledgments
+   Author's Address
+
+1.  Introduction
+
+   DNS-SD follows a four-step process to discover services on the local
+   network - Domain Enumeration, Service Instance Enumeration, Service
+   Instance Resolution, and accessing the service.  The full process,
+   based on examples in [RFC6763], is shown in Figure 1.
+
+   +--------+                                           +-------+
+   | DNS-SD |                                           | local |
+   | client |                                           |  DNS  |
+   +---+----+                                           +----+--+
+       |                                                     |
+       +-PTR-lb._dns-sd._udp.0.0.168.192.in-addr.arpa?------>|
+       |                                                     |
+       |<--lb._dns-sd._udp.0.0.168.192.in-addr.arpa PTR------+
+       |           local-service.example                     |
+       |                                                     |
+       +- ----PTR-_ipp._tcp.local-service.example?---------->|
+       |                                                     |
+       |<------_ipp._tcp.local-service.example-PTR---------- |
+       |        printer1.local-service.example               |
+       |                                                     |
+       +-------SRV-printer1.local-service.example?---------->|
+       |                                                     |
+       |<-printer1.local-service.example SRV-----------------|
+       |  priority=0 weight=0 port=631 host=inkjet.example   |
+       |                                                     |
+       +------TXT-printer1.local-service.example?----------->|
+       |                                                     |
+       |<-----printer1.local-service.example TXT-------------+
+       |                  paper=A4                           |
+       |                                                     |
+       +--------------A-inkjet.example?--------------------->|
+       |                                                     |
+       |<------inkjket.example A 192.168.0.22----------------+
+
+                          Figure 1: DNS-SD Process
+
+1.1.  Domain Enumeration (Discovery of Browsing and Registration
+      Domains)
+
+   This step discovers the domain suffix used for the query sent in the
+   next step (Service Instance Enumeration).  It involves sending PTR
+   queries of the form
+
+   b._dns-sd._udp.<domain>.
+   db._dns-sd._udp.<domain>.
+   r._dns-sd._udp.<domain>.
+   dr._dns-sd._udp.<domain>.
+   lb._dns-sd._udp.<domain>.
+
+   where a query with the b subdomain returns a list of domains for
+   browsing, db returns the recommended default from the list, and lb
+   returns a single domain for applications that don't provide choices
+   between browsing domains.  The r and dr subdomains are the
+   equivalents for registration domains.
+
+   RFC 6763 states that "the <domain> part of the Domain Enumeration
+   query name may be "local." (meaning "perform the query using link-
+   local multicast") or it may be learned through some other mechanism,
+   such as the DHCP "Domain" option (option code 15) [RFC2132], the DHCP
+   "Domain Search" option (option code 119) [RFC3397], or IPv6 Router
+   Advertisement Options [RFC6106]."
+
+   "The <domain> part of the query name may also be derived a different
+   way, from the host's IP address.  The host takes its IP address and
+   calculates the logical AND of that address and its subnet mask, to
+   derive the 'base' address of the subnet (the 'network address' of
+   that subnet, or, equivalently, the IP address of the 'all-zero' host
+   address on that subnet).  It then constructs the conventional DNS
+   "reverse mapping" name corresponding to that base address, and uses
+   that as the <domain> part of the name for the queries described
+   above.  For example, if a host has the address 192.168.12.34, with
+   the subnet mask 255.255.0.0, then the 'base' address of the subnet is
+   192.168.0.0, and to discover the recommended automatic browsing
+   domain(s) for devices on this subnet, the host issues a DNS PTR query
+   for the name "lb._dns-sd._udp.0.0.168.192.in-addr.arpa.". "
+
+1.2.  Service Instance Enumeration (Browsing)
+
+   A network can contain multiple hosts that provide a service
+   (instances).  To find these instances, the client a PTR query of the
+   form
+
+   _<service name>._tcp|_udp.<domain>
+
+   where <service name> is the name of the service (e.g., IPP for
+   Internet Printing Protocol), <domain> is the domain received through
+   Domain Enumeration, and the subdomain '_tcp' is used for TCP-based
+   services ('_udp' is used for other services).  The response maps the
+   query name to domains of the form
+
+   <instance name>.<_service name>._tcp|_udp.<domain>
+
+   where <instance name> is a human-readable name for the instance.
+
+1.3.  Service Instance Resolution
+
+   In Service Instance Resolution, the client issues SRV and TXT queries
+   for the name(s) returned in Service Instance Enumeration.  SRV
+   queries are used to discover the hostname and port number of the
+   instance, and TXT queries are used to retrieve supplementary
+   information about the instance.
+
+1.4.  Accessing the service
+
+   Finally, the client resolves the hosetname returned in Service
+   Instance Resolution, and accesses the service.
+
+2.  Problem: Risk of Hijacking by AS112 Operator
+
+   A security issue occurs when the <domain> is a reverse mapping for an
+   RFC 1918 private address.  The client has no way of knowing whether
+   the local DNS serves this zone.  Local resolvers should not forward
+   queries for reverse mappings of RFC 1918 private addresses to the
+   public DNS, regardless of whether they serve the zone, because they
+   are locally served DNS zones [RFC6303].  However, empirical
+   measurements [TODO] show that not all resolvers follow this guidance.
+
+   To reduce the load that such leaked queries for locally served zones
+   places on the public DNS, the AS112 network was created.  AS112
+   servers are the delegated nameservers for reverse mappings of RFC
+   1918 private addresses, alongside other locally-served zones
+   [RFC7534].  AS112 is an uncoordinated, volunteer-run anycast network.
+   Any BGP speaker can contribute to AS112 by setting up a DNS server
+   and announcing the AS112 anycast prefixes, according to the
+   instructions in [RFC7534].
+
+   If a network leaks reverse mapping queries for RFC1918 private
+   addresses to the public DNS, they can thus ultimately end up at an
+   AS112 server, which could be provided by an unknown third party.
+   This includes DNS-SD Domain Enumeration queries, provided they use
+   reverse mappings of RFC 1918 private addresses, or other zones
+   delegated to AS112 (e.g., home.arpa) as the <domain> in DNS-SD Domain
+   Enumeration.  A recent analysis of traffic at three AS112 sites
+   showed that 18.16% of DNS messages received were Domain Enumeration
+   queries under RFC1918 reverse mappings.
+
+   Because AS112 is volunteer-run and uncoordinated, a malicious AS112
+   operator could take advantage of Domain Enumeration queries, return a
+   malicious Browsing Domain, and hijack service discovery, as shown in
+   Figure 2.  If the client does not authenticate the service through an
+   out of band mechanism, this allows the AS112 operator to spoof a
+   service.
+
+   +--------+                                        +---------+
+   | DNS-SD |                                        |malicious|
+   | client |                                        |  AS112  |
+   +---+----+                                        +----+----+
+       |                                                  |
+       +-PTR-lb._dns-sd._udp.0.0.168.192.in-addr.arpa?--->|
+       |                                                  |
+       |<--lb._dns-sd._udp.0.0.168.192.in-addr.arpa-PTR---+
+       |          bad-service.example                     |
+       |                                                  |
+       +-PTR-_ipp._tcp.bad-service.example?-------------->|
+       |                                                  |
+       |<--_ipp._tcp.bad-service.example-PTR------------- |
+       |    bad-printer.bad-service.example               |
+       |                                                  |
+       +---SRV-bad-printer.bad-service.example?---------->|
+       |                                                  |
+       |<---bad-printer.bad-service.example-SRV-----------+
+       |    priority=0 weight=0 port=631 host=bad.example |
+       |                                                  |
+       +---TXT-bad-printer.bad-service.example?---------->|
+       |                                                  |
+       |<---bad-printer.bad-service.example-TXT-----------+
+       |    paper=A4                                      |
+       |                                                  |
+       +----A-bad.example?------------------------------->|
+       |                                                  |
+       |<----bad.example-A-203.0.113.22 ------------------+
+
+                         Figure 2: DNS-SD spoofing
+
+3.  Solutions
+
+   There several ways to prevent this security issue.
+
+3.1.  Option 1: New Router Advertisment Option
+
+   In this solution, we propose
+
+   1.  deprecating the use of Domain Enumeration using automatically
+       derived suffixes (i.e., reverse mappings, domains learned from
+       DHCP or RA).
+
+   2.  Creating a new IPv6 DNS Router Advertisement (RA) option that
+       contains a list of browsing domains, similar to the existing
+       advertisements containing recursive server addresses and the DNS
+       search list [RFC8106].  This will replace Browsing Domain
+       discovery for all cases except those where a system is explicitly
+       configured to perform Domain Enumeration via a pre-configured
+       domain.  This also deprecates the use of r|dr._dns-sd.<domain>,
+       as this has been obsoleted by SRP [RFC9665].
+
+   Analogous to [RFC8106], the option will have the following format
+
+        0                   1                   2                   3
+        0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+       |     Type      |     Length    |           Reserved            |
+       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+       |                           Lifetime                            |
+       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+       |                                                               |
+       :                      Browsing Domains                         :
+       |                                                               |
+       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+   where Type is an 8-bit identifier, Length is the length of the
+   option, Lifetime is the amount of time these browsing domains may be
+   used, and Browsing Domains is the list of browsing domains.
+
+3.2.  Option 2: Removing the reverse mapping default domain
+
+   In this solution, we propose deprecating the option of using reverse
+   mappings as the "bootstrap domain" in Domain Enumeration.  All other
+   parts of the DNS-SD process will remain unchanged.
+
+4.  Conventions and Definitions
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in
+   BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+5.  Security Considerations
+
+   This document proposes a solution to a security issue with [RFC6763].
+
+6.  IANA Considerations
+
+   This document has no IANA actions.
+
+7.  References
+
+7.1.  Normative References
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/rfc/rfc2119>.
+
+   [RFC6106]  Jeong, J., Park, S., Beloeil, L., and S. Madanapalli,
+              "IPv6 Router Advertisement Options for DNS Configuration",
+              RFC 6106, DOI 10.17487/RFC6106, November 2010,
+              <https://www.rfc-editor.org/rfc/rfc6106>.
+
+   [RFC6763]  Cheshire, S. and M. Krochmal, "DNS-Based Service
+              Discovery", RFC 6763, DOI 10.17487/RFC6763, February 2013,
+              <https://www.rfc-editor.org/rfc/rfc6763>.
+
+   [RFC8106]  Jeong, J., Park, S., Beloeil, L., and S. Madanapalli,
+              "IPv6 Router Advertisement Options for DNS Configuration",
+              RFC 8106, DOI 10.17487/RFC8106, March 2017,
+              <https://www.rfc-editor.org/rfc/rfc8106>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
+
+7.2.  Informative References
+
+   [RFC2132]  Alexander, S. and R. Droms, "DHCP Options and BOOTP Vendor
+              Extensions", RFC 2132, DOI 10.17487/RFC2132, March 1997,
+              <https://www.rfc-editor.org/rfc/rfc2132>.
+
+   [RFC3397]  Aboba, B. and S. Cheshire, "Dynamic Host Configuration
+              Protocol (DHCP) Domain Search Option", RFC 3397,
+              DOI 10.17487/RFC3397, November 2002,
+              <https://www.rfc-editor.org/rfc/rfc3397>.
+
+   [RFC6303]  Andrews, M., "Locally Served DNS Zones", BCP 163,
+              RFC 6303, DOI 10.17487/RFC6303, July 2011,
+              <https://www.rfc-editor.org/rfc/rfc6303>.
+
+   [RFC7534]  Abley, J. and W. Sotomayor, "AS112 Nameserver Operations",
+              RFC 7534, DOI 10.17487/RFC7534, May 2015,
+              <https://www.rfc-editor.org/rfc/rfc7534>.
+
+   [RFC9665]  Lemon, T. and S. Cheshire, "Service Registration Protocol
+              for DNS-Based Service Discovery", RFC 9665,
+              DOI 10.17487/RFC9665, June 2025,
+              <https://www.rfc-editor.org/rfc/rfc9665>.
+
+Acknowledgments
+
+   TODO acknowledge.
+
+Author's Address
+
+   Elizabeth Boswell
+   University of Glasgow
+   Email: e.boswell.2@research.gla.ac.uk
