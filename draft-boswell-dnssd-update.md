@@ -45,8 +45,8 @@ informative:
 --- abstract
 
 DNS-Based Service Discovery (DNS-SD) allows for automatic discovery of services on the local network, using unicast DNS or multicast DNS (mDNS).
-The current DNS-SD process, specified in {{RFC6763}}, is vulnerable to service discovery hijacking by a malicious AS112 operator {{RFC7534}}
-We present the problem and propose modifications that remove the risk.  
+The current DNS-SD process, specified in {{RFC6763}}, is vulnerable to service discovery hijacking by a malicious AS112 operator {{RFC7534}}.
+We present the problem and propose modifications that remove the risk.
 --- middle
 
 # Introduction {#intro}
@@ -103,7 +103,7 @@ Finally, the client resolves the hosetname returned in Service Instance Resoluti
 A security issue occurs when the `<domain>` is a reverse mapping for an RFC 1918 private address.
 The client has no way of knowing whether the local DNS serves this zone.
 Local resolvers should not forward queries for reverse mappings of RFC 1918 private addresses to the public DNS, regardless of whether they serve the zone, because they are locally served DNS zones {{RFC6303}}.
-However, empirical measurements [] show that not all resolvers follow this guidance.
+However, empirical measurements [TODO] show that not all resolvers follow this guidance.
 
 To reduce the load that such leaked queries for locally served zones places on the public DNS, the AS112 network was created.
 AS112 servers are the delegated nameservers for reverse mappings of RFC 1918 private addresses, alongside other locally-served zones {{RFC7534}}.
@@ -134,7 +134,7 @@ This also deprecates the use of r|dr.\_dns-sd.\<domain\>, as this has been obsol
 
 Analogous to {{RFC8106}}, the option will have the following format
 
-~~~   
+~~~
       0                   1                   2                   3
       0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
